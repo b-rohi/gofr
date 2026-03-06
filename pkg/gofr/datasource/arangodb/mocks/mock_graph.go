@@ -1,4 +1,4 @@
-package arangodb
+package mocks
 
 import (
 	"context"
@@ -20,6 +20,8 @@ type MockDatabaseGraphMockRecorder struct {
 }
 
 type EdgeDirection string
+type EdgeDetails = []arangodb.EdgeDetails
+
 type GetEdgesOptions struct {
 	// The direction of the edges. Allowed values are "in" and "out". If not set, edges in both directions are returned.
 	Direction EdgeDirection `json:"direction,omitempty"`

@@ -3,7 +3,6 @@ package arangodb
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/arangodb/go-driver/v2/arangodb"
 )
@@ -18,11 +17,10 @@ func (c *Client) database(ctx context.Context, name string) (arangodb.Database, 
 
 // createUser creates a new user in ArangoDB.
 func (c *Client) createUser(ctx context.Context, username string, options any) error {
-	tracerCtx, span := c.addTrace(ctx, "createUser", map[string]string{"user": username})
-	startTime := time.Now()
+	ql := &QueryLog{Operation: "createUser", ID: username}
 
-	defer c.sendOperationStats(&QueryLog{Operation: "createUser", ID: username},
-		startTime, "createUser", span)
+	tracerCtx, done := c.instrumentQuery(ctx, ql)
+	defer done()
 
 	userOptions, ok := options.(UserOptions)
 	if !ok {
@@ -39,11 +37,10 @@ func (c *Client) createUser(ctx context.Context, username string, options any) e
 
 // dropUser deletes a user from ArangoDB.
 func (c *Client) dropUser(ctx context.Context, username string) error {
-	tracerCtx, span := c.addTrace(ctx, "dropUser", map[string]string{"user": username})
-	startTime := time.Now()
+	ql := &QueryLog{Operation: "dropUser", ID: username}
 
-	defer c.sendOperationStats(&QueryLog{Operation: "dropUser",
-		ID: username}, startTime, "dropUser", span)
+	tracerCtx, done := c.instrumentQuery(ctx, ql)
+	defer done()
 
 	err := c.client.RemoveUser(tracerCtx, username)
 	if err != nil {
@@ -55,11 +52,10 @@ func (c *Client) dropUser(ctx context.Context, username string) error {
 
 // grantDB grants permissions for a database to a user.
 func (c *Client) grantDB(ctx context.Context, database, username, permission string) error {
-	tracerCtx, span := c.addTrace(ctx, "grantDB", map[string]string{"DB": database})
-	startTime := time.Now()
+	ql := &QueryLog{Operation: "grantDB", Database: database, ID: username}
 
-	defer c.sendOperationStats(&QueryLog{Operation: "grantDB",
-		Database: database, ID: username}, startTime, "grantDB", span)
+	tracerCtx, done := c.instrumentQuery(ctx, ql)
+	defer done()
 
 	user, err := c.client.User(tracerCtx, username)
 	if err != nil {
@@ -73,12 +69,10 @@ func (c *Client) grantDB(ctx context.Context, database, username, permission str
 
 // grantCollection grants permissions for a collection to a user.
 func (c *Client) grantCollection(ctx context.Context, database, collection, username, permission string) error {
-	tracerCtx, span := c.addTrace(ctx, "GrantCollection", map[string]string{"collection": collection})
-	startTime := time.Now()
+	ql := &QueryLog{Operation: "grantCollection", Database: database, Collection: collection, ID: username}
 
-	defer c.sendOperationStats(&QueryLog{Operation: "GrantCollection",
-		Database: database, Collection: collection, ID: username}, startTime,
-		"GrantCollection", span)
+	tracerCtx, done := c.instrumentQuery(ctx, ql)
+	defer done()
 
 	user, err := c.client.User(tracerCtx, username)
 	if err != nil {
