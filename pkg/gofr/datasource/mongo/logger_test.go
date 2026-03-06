@@ -148,18 +148,18 @@ func TestQueryLog_GetTraceLabels(t *testing.T) {
 				Collection: "users",
 			},
 			expected: map[string]string{
-				observability.LabelOperation: "find",
-				observability.LabelDatabase:  "testdb",
-				observability.LabelTable:     "users",
+				observability.LabelOperation:  "find",
+				observability.LabelDatabase:   "testdb",
+				observability.LabelCollection: "users",
 			},
 		},
 		{
 			name:     "empty fields",
 			queryLog: QueryLog{},
 			expected: map[string]string{
-				observability.LabelOperation: "",
-				observability.LabelDatabase:  "",
-				observability.LabelTable:     "",
+				observability.LabelOperation:  "",
+				observability.LabelDatabase:   "",
+				observability.LabelCollection: "",
 			},
 		},
 		{
@@ -169,9 +169,9 @@ func TestQueryLog_GetTraceLabels(t *testing.T) {
 				Database: "mydb",
 			},
 			expected: map[string]string{
-				observability.LabelOperation: "insertOne",
-				observability.LabelDatabase:  "mydb",
-				observability.LabelTable:     "",
+				observability.LabelOperation:  "insertOne",
+				observability.LabelDatabase:   "mydb",
+				observability.LabelCollection: "",
 			},
 		},
 	}
@@ -203,7 +203,7 @@ func TestQueryLog_GetMetricLabels(t *testing.T) {
 				observability.LabelOperation, "find",
 				observability.LabelHost, "localhost:27017",
 				observability.LabelDatabase, "testdb",
-				observability.LabelTable, "users",
+				observability.LabelCollection, "users",
 			},
 		},
 		{
@@ -213,7 +213,7 @@ func TestQueryLog_GetMetricLabels(t *testing.T) {
 				observability.LabelOperation, "",
 				observability.LabelHost, "",
 				observability.LabelDatabase, "",
-				observability.LabelTable, "",
+				observability.LabelCollection, "",
 			},
 		},
 		{
@@ -226,7 +226,7 @@ func TestQueryLog_GetMetricLabels(t *testing.T) {
 				observability.LabelOperation, "insertOne",
 				observability.LabelHost, "mongodb:27017",
 				observability.LabelDatabase, "",
-				observability.LabelTable, "",
+				observability.LabelCollection, "",
 			},
 		},
 	}

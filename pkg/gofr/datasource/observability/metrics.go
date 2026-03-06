@@ -9,11 +9,12 @@ const microsecondsPerSecond = 1e6
 const (
 	// Standard metric label keys for consistency across datasources.
 	// Use these instead of creating custom label names.
-	LabelHost      = "host"      // Connection target (hostname/endpoint)
-	LabelDatabase  = "database"  // Database name
-	LabelOperation = "operation" // Operation type (query, insert, get, etc.)
-	LabelTable     = "table"     // Table/collection name
-	LabelGraph     = "graph"     // Graph for ArangoDB
+	LabelHost       = "host"       // Connection target (hostname/endpoint)
+	LabelEndpoint   = "endpoint"   // Connection target for backward compatibility purposes
+	LabelDatabase   = "database"   // Database name
+	LabelOperation  = "type"       // Operation type (query, insert, get, etc.)
+	LabelCollection = "collection" // Table/collection name
+	LabelGraph      = "graph"      // Graph for ArangoDB
 )
 
 // Metrics is the common metrics interface for all datasources.

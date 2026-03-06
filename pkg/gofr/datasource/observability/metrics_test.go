@@ -58,8 +58,8 @@ func TestMetricLabelConstants(t *testing.T) {
 			expected: "operation",
 		},
 		{
-			name:     "LabelTable",
-			constant: LabelTable,
+			name:     "LabelCollection",
+			constant: LabelCollection,
 			expected: "table",
 		},
 	}

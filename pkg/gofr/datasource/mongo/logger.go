@@ -36,9 +36,9 @@ func (ql *QueryLog) GetCollection() string {
 
 func (ql *QueryLog) GetTraceLabels() map[string]string {
 	return map[string]string{
-		observability.LabelOperation: ql.Query,
-		observability.LabelDatabase:  ql.Database,
-		observability.LabelTable:     ql.Collection,
+		observability.LabelOperation:  ql.Query,
+		observability.LabelDatabase:   ql.Database,
+		observability.LabelCollection: ql.Collection,
 	}
 }
 
@@ -47,7 +47,7 @@ func (ql *QueryLog) GetMetricLabels() []string {
 		observability.LabelOperation, ql.Query,
 		observability.LabelHost, ql.Host,
 		observability.LabelDatabase, ql.Database,
-		observability.LabelTable, ql.Collection,
+		observability.LabelCollection, ql.Collection,
 	}
 }
 
