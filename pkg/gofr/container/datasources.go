@@ -188,7 +188,8 @@ type CassandraBatchWithContext interface {
 	ExecuteBatchCASWithCtx(ctx context.Context, name string, dest ...any) (bool, error)
 }
 
-// CassandraProvider is deprecated: Use CassandraWithContext combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
+// CassandraProvider is deprecated: Use CassandraWithContext combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type CassandraProvider interface {
 	CassandraWithContext
 
@@ -203,7 +204,8 @@ type Clickhouse interface {
 	HealthChecker
 }
 
-// ClickhouseProvider is deprecated: Use Clickhouse combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
+// ClickhouseProvider is deprecated: Use Clickhouse combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type ClickhouseProvider interface {
 	Clickhouse
 
@@ -338,14 +340,16 @@ type SurrealDB interface {
 	HealthChecker
 }
 
-// SurrealBDProvider is deprecated: Use SurrealDB combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
+// SurrealBDProvider is deprecated: Use SurrealDB combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type SurrealBDProvider interface {
 	SurrealDB
 
 	provider
 }
 
-// Deprecated: Use observability.Observable (gofr.dev/pkg/gofr/datasource/observability) interface with SetLogger/SetMetrics/SetTracer instead.
+// Deprecated: Use observability.Observable (gofr.dev/pkg/gofr/datasource/observability) interface
+// with SetLogger/SetMetrics/SetTracer instead.
 type provider interface {
 	// Deprecated: Use SetLogger from observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 	UseLogger(logger any)
@@ -381,7 +385,8 @@ type KVStoreProvider interface {
 	provider
 }
 
-// PubSubProvider is deprecated: Use pubsub.Client combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
+// PubSubProvider is deprecated: Use pubsub.Client combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type PubSubProvider interface {
 	pubsub.Client
 
@@ -745,7 +750,8 @@ type Elasticsearch interface {
 	HealthChecker
 }
 
-// ElasticsearchProvider is deprecated: Use Elasticsearch combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
+// ElasticsearchProvider is deprecated: Use Elasticsearch combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type ElasticsearchProvider interface {
 	Elasticsearch
 
@@ -785,14 +791,16 @@ type Couchbase interface {
 	HealthChecker
 }
 
-// CouchbaseProvider is deprecated: Use Couchbase combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
+// CouchbaseProvider is deprecated: Use Couchbase combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type CouchbaseProvider interface {
 	Couchbase
 
 	provider
 }
 
-// DBResolverProvider is deprecated: Use DBResolver combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
+// DBResolverProvider is deprecated: Use DBResolver combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type DBResolverProvider interface {
 	GetResolver() DB
 
