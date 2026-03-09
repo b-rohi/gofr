@@ -9,7 +9,7 @@ const microsecondsPerSecond = 1e6
 const (
 	// Standard metric label keys for consistency across datasources.
 	// Use these instead of creating custom label names.
-	LabelHost       = "host"       // Connection target (hostname/endpoint)
+	LabelHostName   = "hostname"   // Connection target (hostname/endpoint)
 	LabelEndpoint   = "endpoint"   // Connection target for backward compatibility purposes
 	LabelDatabase   = "database"   // Database name
 	LabelOperation  = "type"       // Operation type (query, insert, get, etc.)

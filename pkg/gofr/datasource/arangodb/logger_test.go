@@ -188,7 +188,7 @@ func TestQueryLog_GetMetricLabels(t *testing.T) {
 			},
 			expected: []string{
 				observability.LabelOperation, "query",
-				observability.LabelHost, "localhost:8529",
+				observability.LabelHostName, "localhost:8529",
 				observability.LabelDatabase, "testdb",
 				observability.LabelCollection, "users",
 			},
@@ -198,7 +198,7 @@ func TestQueryLog_GetMetricLabels(t *testing.T) {
 			queryLog: QueryLog{},
 			expected: []string{
 				observability.LabelOperation, "",
-				observability.LabelHost, "",
+				observability.LabelHostName, "",
 				observability.LabelDatabase, "",
 				observability.LabelCollection, "",
 			},
@@ -211,7 +211,7 @@ func TestQueryLog_GetMetricLabels(t *testing.T) {
 			},
 			expected: []string{
 				observability.LabelOperation, "INSERT",
-				observability.LabelHost, "arangodb:8529",
+				observability.LabelHostName, "arangodb:8529",
 				observability.LabelDatabase, "",
 				observability.LabelCollection, "",
 			},

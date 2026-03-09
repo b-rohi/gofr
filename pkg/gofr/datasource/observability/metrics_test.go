@@ -43,8 +43,8 @@ func TestMetricLabelConstants(t *testing.T) {
 		expected string
 	}{
 		{
-			name:     "LabelHost",
-			constant: LabelHost,
+			name:     "LabelHostName",
+			constant: LabelHostName,
 			expected: "host",
 		},
 		{
