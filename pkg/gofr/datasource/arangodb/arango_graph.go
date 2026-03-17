@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/arangodb/go-driver/v2/arangodb"
 )
@@ -33,11 +32,10 @@ type Graph struct {
 // Returns ErrGraphExists if the graph already exists.
 // Returns an error if the edgeDefinitions parameter is not of type *EdgeDefinition or is nil.
 func (g *Graph) CreateGraph(ctx context.Context, database, graph string, edgeDefinitions any) error {
-	tracerCtx, span := g.client.addTrace(ctx, "createGraph", map[string]string{"graph": graph})
-	startTime := time.Now()
+	ql := &QueryLog{Operation: "createGraph", Database: database, Collection: graph}
 
-	defer g.client.sendOperationStats(&QueryLog{Operation: "createGraph",
-		Database: database, Collection: graph}, startTime, "createGraph", span)
+	tracerCtx, done := g.client.instrumentQuery(ctx, ql)
+	defer done()
 
 	db, err := g.client.client.GetDatabase(tracerCtx, database, nil)
 	if err != nil {
@@ -51,7 +49,7 @@ func (g *Graph) CreateGraph(ctx context.Context, database, graph string, edgeDef
 	}
 
 	if exists {
-		g.client.logger.Debugf("graph %s already exists in database %s", graph, database)
+		g.client.instrumentation.Debugf("graph %s already exists in database %s", graph, database)
 		return ErrGraphExists
 	}
 
@@ -90,11 +88,10 @@ func (g *Graph) CreateGraph(ctx context.Context, database, graph string, edgeDef
 //
 // Returns an error if the graph does not exist or if there is an issue with the database connection.
 func (g *Graph) DropGraph(ctx context.Context, database, graphName string) error {
-	tracerCtx, span := g.client.addTrace(ctx, "dropGraph", map[string]string{"graph": graphName})
-	startTime := time.Now()
+	ql := &QueryLog{Operation: "dropGraph", Database: database, Collection: graphName}
 
-	defer g.client.sendOperationStats(&QueryLog{Operation: "dropGraph",
-		Database: database}, startTime, "dropGraph", span)
+	tracerCtx, done := g.client.instrumentQuery(ctx, ql)
+	defer done()
 
 	db, err := g.client.client.GetDatabase(tracerCtx, database, nil)
 	if err != nil {
@@ -137,16 +134,10 @@ func (c *Client) GetEdges(ctx context.Context, dbName, graphName, edgeCollection
 		return fmt.Errorf("%w: must be *[]arangodb.EdgeDetails", errInvalidResponseType)
 	}
 
-	tracerCtx, span := c.addTrace(ctx, "getEdges", map[string]string{
-		"DB": dbName, "Graph": graphName, "Collection": edgeCollection, "Vertex": vertexID,
-	})
-	startTime := time.Now()
+	ql := &QueryLog{Operation: "getEdges", Database: dbName, Collection: edgeCollection, Graph: graphName}
 
-	defer c.sendOperationStats(&QueryLog{
-		Operation:  "getEdges",
-		Database:   dbName,
-		Collection: edgeCollection,
-	}, startTime, "getEdges", span)
+	tracerCtx, done := c.instrumentQuery(ctx, ql)
+	defer done()
 
 	db, err := c.client.GetDatabase(tracerCtx, dbName, nil)
 	if err != nil {

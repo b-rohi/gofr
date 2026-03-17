@@ -37,8 +37,9 @@ type Redis interface {
 	Close() error
 }
 
-// Cassandra is an interface representing a cassandra database
-// Deprecated: Cassandra interface is deprecated and will be removed in future releases, users must use CassandraWithContext.
+// Cassandra is an interface representing a cassandra database.
+//
+// Cassandra is deprecated: Use CassandraWithContext instead.
 type Cassandra interface {
 	// Deprecated: Query method is deprecated and will be removed in future releases, users must use QueryWithCtx.
 	// Query executes the query and binds the result into dest parameter.
@@ -187,6 +188,8 @@ type CassandraBatchWithContext interface {
 	ExecuteBatchCASWithCtx(ctx context.Context, name string, dest ...any) (bool, error)
 }
 
+// CassandraProvider is deprecated: Use CassandraWithContext combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type CassandraProvider interface {
 	CassandraWithContext
 
@@ -201,6 +204,8 @@ type Clickhouse interface {
 	HealthChecker
 }
 
+// ClickhouseProvider is deprecated: Use Clickhouse combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type ClickhouseProvider interface {
 	Clickhouse
 
@@ -222,6 +227,7 @@ type OracleTx interface {
 	Rollback() error
 }
 
+// OracleProvider is deprecated: Use OracleDB combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type OracleProvider interface {
 	OracleDB
 
@@ -290,8 +296,7 @@ type Transaction interface {
 	EndSession(context.Context)
 }
 
-// MongoProvider is an interface that extends Mongo with additional methods for logging, metrics, and connection management.
-// Which is used for initializing datasource.
+// MongoProvider is deprecated: Use Mongo combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type MongoProvider interface {
 	Mongo
 
@@ -335,25 +340,27 @@ type SurrealDB interface {
 	HealthChecker
 }
 
-// SurrealBDProvider is an interface that extends SurrealDB with additional methods for logging, metrics, or connection management.
-// It is typically used for initializing and managing SurrealDB-based data sources.
+// SurrealBDProvider is deprecated: Use SurrealDB combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type SurrealBDProvider interface {
 	SurrealDB
 
 	provider
 }
 
+// Deprecated: Use observability.Observable (gofr.dev/pkg/gofr/datasource/observability) interface
+// with SetLogger/SetMetrics/SetTracer instead.
 type provider interface {
-	// UseLogger sets the logger for the Cassandra client.
+	// Deprecated: Use SetLogger from observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 	UseLogger(logger any)
 
-	// UseMetrics sets the metrics for the Cassandra client.
+	// Deprecated: Use SetMetrics from observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 	UseMetrics(metrics any)
 
-	// UseTracer sets the tracer for the Cassandra client.
+	// Deprecated: Use SetTracer from observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 	UseTracer(tracer any)
 
-	// Connect establishes a connection to Cassandra and registers metrics using the provided configuration when the client was Created.
+	// Connect establishes a connection using the provided configuration.
 	Connect()
 }
 
@@ -371,12 +378,15 @@ type KVStore interface {
 	HealthChecker
 }
 
+// KVStoreProvider is deprecated: Use KVStore combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type KVStoreProvider interface {
 	KVStore
 
 	provider
 }
 
+// PubSubProvider is deprecated: Use pubsub.Client combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type PubSubProvider interface {
 	pubsub.Client
 
@@ -398,6 +408,7 @@ type Solr interface {
 	HealthChecker
 }
 
+// SolrProvider is deprecated: Use Solr combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type SolrProvider interface {
 	Solr
 
@@ -484,12 +495,13 @@ type Dgraph interface {
 	HealthChecker
 }
 
-// DgraphProvider extends Dgraph with connection management capabilities.
+// DgraphProvider is deprecated: Use Dgraph combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type DgraphProvider interface {
 	Dgraph
 	provider
 }
 
+// OpenTSDBProvider is deprecated: Use OpenTSDB combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type OpenTSDBProvider interface {
 	OpenTSDB
 	provider
@@ -629,6 +641,7 @@ type ScyllaDB interface {
 	HealthChecker
 }
 
+// ScyllaDBProvider is deprecated: Use ScyllaDB combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type ScyllaDBProvider interface {
 	ScyllaDB
 	provider
@@ -697,7 +710,7 @@ type ArangoDB interface {
 	HealthChecker
 }
 
-// ArangoDBProvider is an interface that extends ArangoDB with additional methods for logging, metrics, and connection management.
+// ArangoDBProvider is deprecated: Use ArangoDB combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type ArangoDBProvider interface {
 	ArangoDB
 
@@ -737,7 +750,8 @@ type Elasticsearch interface {
 	HealthChecker
 }
 
-// ElasticsearchProvider an interface that extends Elasticsearch with additional methods for logging, metrics, and connection management.
+// ElasticsearchProvider is deprecated: Use Elasticsearch combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type ElasticsearchProvider interface {
 	Elasticsearch
 
@@ -777,16 +791,16 @@ type Couchbase interface {
 	HealthChecker
 }
 
-// CouchbaseProvider is an interface that extends Couchbase with additional methods
-// for logging, metrics, tracing, and connection management, aligning with other
-// data source providers in your package.
+// CouchbaseProvider is deprecated: Use Couchbase combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type CouchbaseProvider interface {
 	Couchbase
 
 	provider
 }
 
-// DBResolverProvider defines an interface for SQL read/write splitting providers.
+// DBResolverProvider is deprecated: Use DBResolver combined with
+// observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type DBResolverProvider interface {
 	GetResolver() DB
 
@@ -831,7 +845,7 @@ type InfluxDB interface {
 	HealthChecker
 }
 
-// InfluxDBProvider an interface that extends InfluxDB with additional methods for logging, metrics, and connection management.
+// InfluxDBProvider is deprecated: Use InfluxDB combined with observability.Observable (gofr.dev/pkg/gofr/datasource/observability) instead.
 type InfluxDBProvider interface {
 	InfluxDB
 

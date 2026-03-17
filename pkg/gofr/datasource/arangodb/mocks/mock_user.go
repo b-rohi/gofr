@@ -1,4 +1,4 @@
-package arangodb
+package mocks
 
 import (
 	"context"

@@ -8,230 +8,307 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
+
+	"gofr.dev/pkg/gofr/datasource/arangodb/mocks"
 )
 
 // TestGraph represents the test environment for graph-related tests.
 type TestGraph struct {
-	Ctrl        *gomock.Controller
-	MockArango  *MockClient
-	MockDB      *MockDatabase
-	MockLogger  *MockLogger
-	MockMetrics *MockMetrics
-	Client      *Client
-	Graph       *Graph
-	Ctx         context.Context
-	DBName      string
-	GraphName   string
-	EdgeDefs    *EdgeDefinition
+	Ctrl       *gomock.Controller
+	MockArango *mocks.MockClient
+	MockDB     *mocks.MockDatabase
+	Client     *Client
+	Graph      *Graph
+	Ctx        context.Context
+	DBName     string
+	GraphName  string
+	EdgeDefs   *EdgeDefinition
 }
 
 // setupGraphTest creates a new test environment for graph tests.
 func setupGraphTest(t *testing.T) *TestGraph {
 	t.Helper()
+
+	return setupGraphTestWithInstr(t, "", 0)
+}
+
+// setupGraphTestWithInstr creates a new test environment for graph tests with custom instrumentation settings.
+func setupGraphTestWithInstr(t *testing.T, expectedOp string, count int) *TestGraph {
+	t.Helper()
 	ctrl := gomock.NewController(t)
 
-	mockArango := NewMockClient(ctrl)
-	mockDB := NewMockDatabase(ctrl)
-	mockLogger := NewMockLogger(ctrl)
-	mockMetrics := NewMockMetrics(ctrl)
-
-	// Setup common expectations
-	mockLogger.EXPECT().Debug(gomock.Any()).AnyTimes()
-	mockMetrics.EXPECT().RecordHistogram(gomock.Any(), "app_arango_stats", gomock.Any(),
-		gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes()
+	mockArango := mocks.NewMockClient(ctrl)
+	mockDB := mocks.NewMockDatabase(ctrl)
+	mockInstr := setupMockInstrumenter(t, ctrl, expectedOp, count)
 
 	client := &Client{
-		logger:  mockLogger,
-		metrics: mockMetrics,
-		client:  mockArango,
+		instrumentation: mockInstr,
+		client:          mockArango,
+		endpoint:        "http://localhost:8529",
 	}
 
-	graph := &Graph{client: client}
+	client.Graph = &Graph{client: client}
 	ctx := context.Background()
 
 	return &TestGraph{
-		Ctrl:        ctrl,
-		MockArango:  mockArango,
-		MockDB:      mockDB,
-		MockLogger:  mockLogger,
-		MockMetrics: mockMetrics,
-		Client:      client,
-		Graph:       graph,
-		Ctx:         ctx,
-		DBName:      "testDB",
-		GraphName:   "testGraph",
-		EdgeDefs:    &EdgeDefinition{{Collection: "edgeColl", From: []string{"fromColl"}, To: []string{"toColl"}}},
+		Ctrl:       ctrl,
+		MockArango: mockArango,
+		MockDB:     mockDB,
+		Client:     client,
+		Graph:      client.Graph,
+		Ctx:        ctx,
+		DBName:     "testDB",
+		GraphName:  "testGraph",
+		EdgeDefs:   &EdgeDefinition{{Collection: "edgeColl", From: []string{"fromColl"}, To: []string{"toColl"}}},
 	}
 }
 
-func TestGraph_CreateGraph_Success(t *testing.T) {
-	// Setup
-	test := setupGraphTest(t)
-	defer test.Ctrl.Finish()
+func TestGraph_CreateGraph(t *testing.T) {
+	testCases := []struct {
+		name          string
+		expectedOp    string
+		dbName        string
+		graphName     string
+		setupMocks    func(test *TestGraph, ctrl *gomock.Controller)
+		expectedError error
+	}{
+		{
+			name:       "Success",
+			expectedOp: "createGraph",
+			dbName:     "testDB",
+			graphName:  "testGraph",
+			setupMocks: func(test *TestGraph, ctrl *gomock.Controller) {
+				mockGraph := mocks.NewMockGraph(ctrl)
+				graphInterface := arangodb.Graph(mockGraph)
 
-	mockGraph := NewMockGraph(test.Ctrl)
-	graphInterface := arangodb.Graph(mockGraph)
+				test.MockArango.EXPECT().GetDatabase(gomock.Any(), "testDB", nil).Return(test.MockDB, nil)
+				test.MockDB.EXPECT().GraphExists(gomock.Any(), "testGraph").Return(false, nil)
+				test.MockDB.EXPECT().CreateGraph(gomock.Any(), "testGraph", gomock.Any(), nil).Return(graphInterface, nil)
+			},
+			expectedError: nil,
+		},
+		{
+			name:       "Error_AlreadyExists",
+			expectedOp: "createGraph",
+			dbName:     "testDB",
+			graphName:  "testGraph",
+			setupMocks: func(test *TestGraph, _ *gomock.Controller) {
+				test.MockArango.EXPECT().GetDatabase(gomock.Any(), "testDB", nil).Return(test.MockDB, nil)
+				test.MockDB.EXPECT().GraphExists(gomock.Any(), "testGraph").Return(true, nil)
+			},
+			expectedError: ErrGraphExists,
+		},
+		{
+			name:       "Error_CreateFails",
+			expectedOp: "createGraph",
+			dbName:     "testDB",
+			graphName:  "testGraph",
+			setupMocks: func(test *TestGraph, _ *gomock.Controller) {
+				options := &arangodb.GraphDefinition{EdgeDefinitions: []arangodb.EdgeDefinition{{
+					Collection: "edgeColl",
+					From:       []string{"fromColl"},
+					To:         []string{"toColl"},
+				}}}
 
-	test.MockArango.EXPECT().GetDatabase(test.Ctx, test.DBName, nil).
-		Return(test.MockDB, nil)
-	test.MockDB.EXPECT().GraphExists(test.Ctx, test.GraphName).Return(false, nil)
-	test.MockDB.EXPECT().CreateGraph(
-		test.Ctx, test.GraphName, gomock.Any(), nil,
-	).Return(graphInterface, nil)
+				test.MockArango.EXPECT().GetDatabase(gomock.Any(), "testDB", nil).Return(test.MockDB, nil)
+				test.MockDB.EXPECT().GraphExists(gomock.Any(), "testGraph").Return(false, nil)
+				test.MockDB.EXPECT().CreateGraph(gomock.Any(), "testGraph", options, nil).Return(nil, errInvalidEdgeDocumentType)
+			},
+			expectedError: errInvalidEdgeDocumentType,
+		},
+	}
 
-	err := test.Graph.CreateGraph(test.Ctx, test.DBName, test.GraphName, test.EdgeDefs)
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			test := setupGraphTestWithInstr(t, tc.expectedOp, 1)
+			defer test.Ctrl.Finish()
 
-	require.NoError(t, err, "expected err to be nil but got %v", err)
+			tc.setupMocks(test, test.Ctrl)
+
+			err := test.Client.CreateGraph(test.Ctx, tc.dbName, tc.graphName, test.EdgeDefs)
+
+			if tc.expectedError != nil {
+				require.Error(t, err)
+				assert.Equal(t, tc.expectedError, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
 }
 
-func TestGraph_CreateGraph_AlreadyExists(t *testing.T) {
-	test := setupGraphTest(t)
-	defer test.Ctrl.Finish()
+func TestGraph_DropGraph(t *testing.T) {
+	testCases := []struct {
+		name          string
+		expectedOp    string
+		dbName        string
+		graphName     string
+		setupMocks    func(test *TestGraph, ctrl *gomock.Controller)
+		expectedError error
+	}{
+		{
+			name:       "Success",
+			expectedOp: "dropGraph",
+			dbName:     "testDB",
+			graphName:  "testGraph",
+			setupMocks: func(test *TestGraph, ctrl *gomock.Controller) {
+				mockGraph := mocks.NewMockGraph(ctrl)
+				graphInterface := arangodb.Graph(mockGraph)
 
-	test.MockArango.EXPECT().GetDatabase(test.Ctx, test.DBName, nil).
-		Return(test.MockDB, nil)
-	test.MockDB.EXPECT().GraphExists(test.Ctx, test.GraphName).Return(true, nil)
-	test.MockLogger.EXPECT().Debugf("graph %s already exists in database %s", test.GraphName, test.DBName)
+				test.MockArango.EXPECT().GetDatabase(gomock.Any(), "testDB", nil).Return(test.MockDB, nil)
+				test.MockDB.EXPECT().Graph(gomock.Any(), "testGraph", nil).Return(graphInterface, nil)
+				mockGraph.EXPECT().Remove(gomock.Any(), &arangodb.RemoveGraphOptions{DropCollections: true}).Return(nil)
+			},
+			expectedError: nil,
+		},
+		{
+			name:       "Error_DBNotFound",
+			expectedOp: "dropGraph",
+			dbName:     "testDB",
+			graphName:  "testGraph",
+			setupMocks: func(test *TestGraph, _ *gomock.Controller) {
+				test.MockArango.EXPECT().GetDatabase(gomock.Any(), "testDB", nil).Return(nil, errDBNotFound)
+			},
+			expectedError: errDBNotFound,
+		},
+		{
+			name:       "Error_RemoveFails",
+			expectedOp: "dropGraph",
+			dbName:     "testDB",
+			graphName:  "testGraph",
+			setupMocks: func(test *TestGraph, ctrl *gomock.Controller) {
+				mockGraph := mocks.NewMockGraph(ctrl)
+				graphInterface := arangodb.Graph(mockGraph)
 
-	err := test.Graph.CreateGraph(test.Ctx, test.DBName, test.GraphName, test.EdgeDefs)
+				test.MockArango.EXPECT().GetDatabase(gomock.Any(), "testDB", nil).Return(test.MockDB, nil)
+				test.MockDB.EXPECT().Graph(gomock.Any(), "testGraph", nil).Return(graphInterface, nil)
+				mockGraph.EXPECT().Remove(gomock.Any(), &arangodb.RemoveGraphOptions{DropCollections: true}).Return(errStatusDown)
+			},
+			expectedError: errStatusDown,
+		},
+	}
 
-	assert.Equal(t, ErrGraphExists, err, "Expected graph already exits error but got %v", err)
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			test := setupGraphTestWithInstr(t, tc.expectedOp, 1)
+			defer test.Ctrl.Finish()
+
+			tc.setupMocks(test, test.Ctrl)
+
+			err := test.Client.DropGraph(test.Ctx, tc.dbName, tc.graphName)
+
+			if tc.expectedError != nil {
+				require.Error(t, err)
+				assert.Equal(t, tc.expectedError, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
 }
 
-func TestGraph_CreateGraph_Error(t *testing.T) {
-	test := setupGraphTest(t)
-	defer test.Ctrl.Finish()
+func TestClient_GetEdges(t *testing.T) {
+	testCases := []struct {
+		name           string
+		dbName         string
+		graphName      string
+		edgeCollection string
+		vertexID       string
+		setupMocks     func(test *TestGraph, ctrl *gomock.Controller)
+		skipInstr      bool // true for tests where validation fails before instrumentation
+		expectedEdges  []arangodb.EdgeDetails
+		expectedError  error
+	}{
+		{
+			name:           "Success",
+			dbName:         "testDB",
+			graphName:      "testGraph",
+			edgeCollection: "edgeColl",
+			vertexID:       "vertexID",
+			setupMocks: func(test *TestGraph, _ *gomock.Controller) {
+				expectedEdges := []arangodb.EdgeDetails{{
+					To:    "toColl",
+					From:  "fromColl",
+					Label: "label",
+				}}
 
-	options := &arangodb.GraphDefinition{EdgeDefinitions: []arangodb.EdgeDefinition{{
-		Collection: "edgeColl",
-		From:       []string{"fromColl"},
-		To:         []string{"toColl"},
-	}}}
+				test.MockArango.EXPECT().GetDatabase(gomock.Any(), "testDB", nil).Return(test.MockDB, nil)
+				test.MockDB.EXPECT().GetEdges(gomock.Any(), "edgeColl", "vertexID", nil).Return(expectedEdges, nil)
+			},
+			expectedEdges: []arangodb.EdgeDetails{{
+				To:    "toColl",
+				From:  "fromColl",
+				Label: "label",
+			}},
+			expectedError: nil,
+		},
+		{
+			name:           "Error_DBNotFound",
+			dbName:         "testDB",
+			graphName:      "testGraph",
+			edgeCollection: "edgeColl",
+			vertexID:       "vertexID",
+			setupMocks: func(test *TestGraph, _ *gomock.Controller) {
+				test.MockArango.EXPECT().GetDatabase(gomock.Any(), "testDB", nil).Return(nil, errDBNotFound)
+			},
+			expectedError: errDBNotFound,
+		},
+		{
+			name:           "Error_InvalidInput",
+			dbName:         "testDB",
+			graphName:      "testGraph",
+			edgeCollection: "",
+			vertexID:       "",
+			setupMocks:     func(_ *TestGraph, _ *gomock.Controller) {},
+			skipInstr:      true, // Validation fails before instrumentation
+			expectedError:  errInvalidInput,
+		},
+		{
+			name:           "Error_InvalidResponseType",
+			dbName:         "testDB",
+			graphName:      "testGraph",
+			edgeCollection: "edgeColl",
+			vertexID:       "vertexID",
+			setupMocks:     func(_ *TestGraph, _ *gomock.Controller) {},
+			skipInstr:      true, // Validation fails before instrumentation
+			expectedError:  errInvalidResponseType,
+		},
+	}
 
-	test.MockArango.EXPECT().GetDatabase(test.Ctx, test.DBName, nil).
-		Return(test.MockDB, nil)
-	test.MockDB.EXPECT().GraphExists(test.Ctx, test.GraphName).Return(false, nil)
-	test.MockDB.EXPECT().CreateGraph(test.Ctx, test.GraphName, options, nil).Return(nil, errInvalidEdgeDocumentType)
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			count := 1
+			if tc.skipInstr {
+				count = 0
+			}
 
-	err := test.Graph.CreateGraph(test.Ctx, test.DBName, test.GraphName, test.EdgeDefs)
+			test := setupGraphTestWithInstr(t, "getEdges", count)
+			defer test.Ctrl.Finish()
 
-	assert.Equal(t, errInvalidEdgeDocumentType, err, "Expected err %v but got %v",
-		errInvalidEdgeDocumentType, err)
-}
+			tc.setupMocks(test, test.Ctrl)
 
-func TestGraph_DropGraph_Success(t *testing.T) {
-	test := setupGraphTest(t)
-	defer test.Ctrl.Finish()
+			// Special handling for InvalidResponseType test
+			if tc.name == "Error_InvalidResponseType" {
+				var resp string
 
-	mockGraph := NewMockGraph(test.Ctrl)
-	graphInterface := arangodb.Graph(mockGraph)
+				err := test.Client.GetEdges(test.Ctx, tc.dbName, tc.graphName, tc.edgeCollection, tc.vertexID, &resp)
+				require.Error(t, err)
+				require.ErrorIs(t, err, tc.expectedError)
 
-	test.MockArango.EXPECT().GetDatabase(test.Ctx, test.DBName, nil).
-		Return(test.MockDB, nil)
-	test.MockDB.EXPECT().Graph(test.Ctx, test.GraphName, nil).Return(graphInterface, nil)
-	mockGraph.EXPECT().Remove(test.Ctx, &arangodb.RemoveGraphOptions{DropCollections: true}).Return(nil)
+				return
+			}
 
-	err := test.Graph.DropGraph(test.Ctx, test.DBName, test.GraphName)
+			var resp EdgeDetails
 
-	require.NoError(t, err, "expected err to be nil but got %v", err)
-}
+			err := test.Client.GetEdges(test.Ctx, tc.dbName, tc.graphName, tc.edgeCollection, tc.vertexID, &resp)
 
-func TestGraph_DropGraph_DBError(t *testing.T) {
-	test := setupGraphTest(t)
-	defer test.Ctrl.Finish()
-
-	test.MockArango.EXPECT().GetDatabase(test.Ctx, test.DBName, nil).
-		Return(nil, errDBNotFound)
-
-	err := test.Graph.DropGraph(test.Ctx, test.DBName, test.GraphName)
-
-	assert.Equal(t, errDBNotFound, err, "expected err %v but got %v", errDBNotFound, err)
-}
-
-func TestGraph_DropGraph_Error(t *testing.T) {
-	test := setupGraphTest(t)
-	defer test.Ctrl.Finish()
-
-	mockGraph := NewMockGraph(test.Ctrl)
-	graphInterface := arangodb.Graph(mockGraph)
-
-	test.MockArango.EXPECT().GetDatabase(test.Ctx, test.DBName, nil).
-		Return(test.MockDB, nil)
-	test.MockDB.EXPECT().Graph(test.Ctx, test.GraphName, nil).Return(graphInterface, nil)
-	mockGraph.EXPECT().Remove(test.Ctx, &arangodb.RemoveGraphOptions{DropCollections: true}).Return(errStatusDown)
-
-	err := test.Graph.DropGraph(test.Ctx, test.DBName, test.GraphName)
-
-	assert.Equal(t, errStatusDown, err, "expected err %v but got %v", errStatusDown, err)
-}
-
-func TestClient_GetEdges_Success(t *testing.T) {
-	test := setupGraphTest(t)
-	defer test.Ctrl.Finish()
-
-	edgeCollection := "edgeColl"
-	vertexID := "vertexID"
-
-	expectedEdges := []arangodb.EdgeDetails{{
-		To:    "toColl",
-		From:  "fromColl",
-		Label: "label",
-	}}
-
-	var resp EdgeDetails
-
-	test.MockArango.EXPECT().GetDatabase(test.Ctx, test.DBName, nil).
-		Return(test.MockDB, nil)
-	test.MockDB.EXPECT().GetEdges(test.Ctx, edgeCollection, vertexID, nil).Return(expectedEdges, nil)
-
-	err := test.Client.GetEdges(test.Ctx, test.DBName, test.GraphName, edgeCollection, vertexID, &resp)
-
-	require.NoError(t, err)
-	assert.Equal(t, expectedEdges, []arangodb.EdgeDetails(resp))
-}
-
-func TestClient_GetEdges_DBError(t *testing.T) {
-	// Setup
-	test := setupGraphTest(t)
-	defer test.Ctrl.Finish()
-
-	edgeCollection := "edgeColl"
-	vertexID := "vertexID"
-
-	var resp EdgeDetails
-
-	test.MockArango.EXPECT().GetDatabase(test.Ctx, test.DBName, nil).
-		Return(nil, errDBNotFound)
-
-	err := test.Client.GetEdges(test.Ctx, test.DBName, test.GraphName, edgeCollection, vertexID, &resp)
-
-	require.Error(t, err)
-	require.Equal(t, errDBNotFound, err)
-}
-
-func TestClient_GetEdges_InvalidInput(t *testing.T) {
-	test := setupGraphTest(t)
-	defer test.Ctrl.Finish()
-
-	var resp EdgeDetails
-
-	err := test.Client.GetEdges(test.Ctx, test.DBName, test.GraphName, "", "", &resp)
-
-	require.Error(t, err)
-	require.Equal(t, errInvalidInput, err)
-}
-
-func TestClient_GetEdges_InvalidResponseType(t *testing.T) {
-	test := setupGraphTest(t)
-	defer test.Ctrl.Finish()
-
-	edgeCollection := "edgeColl"
-	vertexID := "vertexID"
-
-	var resp string
-
-	err := test.Client.GetEdges(test.Ctx, test.DBName, test.GraphName, edgeCollection, vertexID, &resp)
-
-	require.Error(t, err)
-	require.ErrorIs(t, err, errInvalidResponseType)
+			if tc.expectedError != nil {
+				require.Error(t, err)
+				require.Equal(t, tc.expectedError, err)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, tc.expectedEdges, []arangodb.EdgeDetails(resp))
+			}
+		})
+	}
 }

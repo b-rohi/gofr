@@ -2,7 +2,6 @@ package arangodb
 
 import (
 	"context"
-	"time"
 
 	"github.com/arangodb/go-driver/v2/arangodb"
 )
@@ -15,10 +14,10 @@ type DB struct {
 // It first checks if the database already exists before attempting to create it.
 // Returns ErrDatabaseExists if the database already exists.
 func (d *DB) CreateDB(ctx context.Context, database string) error {
-	tracerCtx, span := d.client.addTrace(ctx, "createDB", map[string]string{"DB": database})
-	startTime := time.Now()
+	ql := &QueryLog{Operation: "createDB", Database: database}
 
-	defer d.client.sendOperationStats(&QueryLog{Operation: "createDB", Database: database}, startTime, "createDB", span)
+	tracerCtx, done := d.client.instrumentQuery(ctx, ql)
+	defer done()
 
 	// Check if the database already exists
 	exists, err := d.client.client.DatabaseExists(tracerCtx, database)
@@ -27,7 +26,7 @@ func (d *DB) CreateDB(ctx context.Context, database string) error {
 	}
 
 	if exists {
-		d.client.logger.Debugf("database %s already exists", database)
+		d.client.instrumentation.Debugf("database %s already exists", database)
 		return ErrDatabaseExists
 	}
 
@@ -38,10 +37,10 @@ func (d *DB) CreateDB(ctx context.Context, database string) error {
 
 // DropDB deletes a database from ArangoDB.
 func (d *DB) DropDB(ctx context.Context, database string) error {
-	tracerCtx, span := d.client.addTrace(ctx, "dropDB", map[string]string{"DB": database})
-	startTime := time.Now()
+	ql := &QueryLog{Operation: "dropDB", Database: database}
 
-	defer d.client.sendOperationStats(&QueryLog{Operation: "dropDB", Database: database}, startTime, "dropDB", span)
+	tracerCtx, done := d.client.instrumentQuery(ctx, ql)
+	defer done()
 
 	db, err := d.client.client.GetDatabase(tracerCtx, database, &arangodb.GetDatabaseOptions{})
 	if err != nil {
@@ -60,11 +59,10 @@ func (d *DB) DropDB(ctx context.Context, database string) error {
 // It first checks if the collection already exists before attempting to create it.
 // Returns ErrCollectionExists if the collection already exists.
 func (d *DB) CreateCollection(ctx context.Context, database, collection string, isEdge bool) error {
-	tracerCtx, span := d.client.addTrace(ctx, "createCollection", map[string]string{"collection": collection})
-	startTime := time.Now()
+	ql := &QueryLog{Operation: "createCollection", Database: database, Collection: collection, Filter: isEdge}
 
-	defer d.client.sendOperationStats(&QueryLog{Operation: "createCollection", Database: database,
-		Collection: collection, Filter: isEdge}, startTime, "createCollection", span)
+	tracerCtx, done := d.client.instrumentQuery(ctx, ql)
+	defer done()
 
 	db, err := d.client.client.GetDatabase(tracerCtx, database, nil)
 	if err != nil {
@@ -78,7 +76,7 @@ func (d *DB) CreateCollection(ctx context.Context, database, collection string, 
 	}
 
 	if exists {
-		d.client.logger.Debugf("collection %s already exists in database %s", collection, database)
+		d.client.instrumentation.Debugf("collection %s already exists in database %s", collection, database)
 		return ErrCollectionExists
 	}
 
@@ -118,11 +116,10 @@ func (d *DB) getCollection(ctx context.Context, dbName, collectionName string) (
 // handleCollectionOperation handles common logic for collection operations.
 func (d *DB) handleCollectionOperation(ctx context.Context, operation, database, collectionName string,
 	action func(arangodb.Collection) error) error {
-	tracerCtx, span := d.client.addTrace(ctx, operation, map[string]string{"collection": collectionName})
-	startTime := time.Now()
+	ql := &QueryLog{Operation: operation, Database: database, Collection: collectionName}
 
-	defer d.client.sendOperationStats(&QueryLog{Operation: operation, Database: database,
-		Collection: collectionName}, startTime, operation, span)
+	tracerCtx, done := d.client.instrumentQuery(ctx, ql)
+	defer done()
 
 	collection, err := d.getCollection(tracerCtx, database, collectionName)
 	if err != nil {
